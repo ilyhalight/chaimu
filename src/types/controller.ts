@@ -13,4 +13,6 @@ export type ChaimuOpts = {
   fetchFn?: FetchFunction;
   fetchOpts?: FetchOpts;
   preferAudio?: boolean;
+  /** Start AudioPlayer without a Web Audio graph. Implies preferAudio. */
+  nativeOutput?: boolean;
 };
