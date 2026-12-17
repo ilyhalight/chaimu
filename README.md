@@ -49,6 +49,8 @@ const chaimu = new Chaimu({
 await chaimu.init();
 ```
 
+Use `nativeOutput: true` to start with direct HTML audio and no AudioContext. This implies `preferAudio`. On `AudioPlayer`, call `await chaimu.player.setNativeOutput(false)` to enable Web Audio for amplification. Switching back with `true` replaces the routed audio element and caps volume at 1.
+
 The initial `url` is optional. You can initialize Chaimu first and assign a source later:
 
 ```js

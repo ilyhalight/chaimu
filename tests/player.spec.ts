@@ -1290,3 +1290,80 @@ test("external audio stops when the video ends", async ({ page }) => {
   await expect(button).toHaveAttribute("data-result", /true|false/);
   expect(await button.getAttribute("data-result")).toBe("true");
 });
+
+test("native output supports late sources, gain changes and terminal cleanup", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { default: Chaimu, AudioPlayer } = window.chaimuModule;
+    const video = document.querySelector("video")!;
+    const client = new Chaimu({ video, nativeOutput: true });
+    await client.init();
+    const player = client.player;
+    if (!(player instanceof AudioPlayer)) throw new Error("Expected AudioPlayer");
+    const direct = !client.audioContext;
+    player.src = "/audio.wav";
+    player.volume = 0.4;
+    const first = player.audio;
+    const nativeVolume = first.volume;
+    await player.setNativeOutput(false);
+    const context = client.audioContext;
+    const source = player.audioSource;
+    await player.setNativeOutput(false);
+    const gain = player.gainNode?.gain.value;
+    const attached = !!source && source === player.audioSource && first.volume === 1;
+    player.volume = 1.5;
+    await player.setNativeOutput(true);
+    const second = player.audio;
+    await player.setNativeOutput(true);
+    const restored =
+      !client.audioContext &&
+      !player.gainNode &&
+      !player.audioSource &&
+      first !== second &&
+      second === player.audio &&
+      second.paused &&
+      player.volume === 1 &&
+      player.currentSrc === "/audio.wav";
+    await client.destroy();
+    const rejected = await player.setNativeOutput(false).then(
+      () => false,
+      () => true,
+    );
+    return { direct, nativeVolume, gain, attached, restored, rejected, state: context?.state };
+  });
+  expect(result).toMatchObject({
+    direct: true,
+    attached: true,
+    restored: true,
+    rejected: true,
+    state: "closed",
+  });
+  expect(result.nativeVolume).toBeCloseTo(0.4);
+  expect(result.gain).toBeCloseTo(0.4);
+});
+
+test("returning to native output resyncs a playing source", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { default: Chaimu, AudioPlayer } = window.chaimuModule;
+    const video = document.querySelector("video")!;
+    const client = new Chaimu({ video, preferAudio: true, url: "/audio.wav" });
+    await client.init();
+    const player = client.player;
+    if (!(player instanceof AudioPlayer)) throw new Error("Expected AudioPlayer");
+    Object.defineProperties(video, {
+      paused: { value: false },
+      readyState: { value: 4 },
+      currentTime: { value: 0.5 },
+      playbackRate: { value: 1.25 },
+    });
+    Object.defineProperty(player.audio, "paused", { value: false });
+    let plays = 0;
+    HTMLMediaElement.prototype.play = async () => {
+      plays++;
+    };
+    await player.setNativeOutput(true);
+    const snapshot = { plays, time: player.currentTime, rate: player.playbackRate };
+    await client.destroy();
+    return snapshot;
+  });
+  expect(result).toEqual({ plays: 1, time: 0.5, rate: 1.25 });
+});

@@ -23,12 +23,13 @@ export default class Chaimu {
     fetchFn = config.fetchFn,
     fetchOpts = {},
     preferAudio = false,
+    nativeOutput = false,
   }: ChaimuOpts) {
     this._debug = config.debug = debug;
     this.fetchFn = fetchFn;
     this.fetchOpts = fetchOpts;
     this.video = video;
-    this.audioContext = initAudioContext();
+    this.audioContext = nativeOutput ? undefined : initAudioContext();
     this.player =
       this.audioContext && !preferAudio ? new ChaimuPlayer(this, url) : new AudioPlayer(this, url);
   }
