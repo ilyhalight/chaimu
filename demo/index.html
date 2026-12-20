@@ -1,151 +1,445 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chaimu — Audio sync demo</title>
     <meta
       name="description"
-      content="A live Chaimu demo synchronizing an external audio track with a real video element."
+      content="Play a video with a separate audio track and keep both in sync. Chaimu is a browser audio player that synchronizes audio with video."
     />
-    <title>Chaimu | Live sync demo</title>
+    <link rel="icon" type="image/svg+xml" href="/logo-color.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap"
+    />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="site-header">
-      <a class="wordmark" href="https://github.com/ilyhalight/chaimu" aria-label="Chaimu on GitHub">
-        <span class="wordmark-mark" aria-hidden="true"></span>
-        Chaimu
-      </a>
-      <span class="header-label">Browser audio synchronization</span>
-      <a class="source-link" href="https://github.com/ilyhalight/chaimu">View source</a>
-    </header>
-
-    <main>
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">Live signal / 01</p>
-        <h1 id="page-title">One timeline.<br /><em>Two media streams.</em></h1>
-        <div class="intro-copy">
-          <p>
-            Chaimu follows the video element and drives a separate soundtrack through Web Audio.
-            Press play, seek, or change speed to hear both timelines stay together.
-          </p>
-          <p class="demo-note">
-            This demo uses the same remote MP4 for picture and sound. The video track is muted;
-            Chaimu owns the audible track.
-          </p>
+    <div class="page">
+      <header class="masthead">
+        <div class="brand">
+          <img class="brand-logo" src="/logo-color.svg" alt="" width="32" height="32" />
+          <span class="brand-name">Chaimu</span>
         </div>
-      </section>
 
-      <section class="demo-grid" aria-label="Interactive Chaimu demo">
-        <div class="player-card">
-          <div class="video-stage" id="video-stage">
-            <video
-              id="demo-video"
-              crossorigin="anonymous"
-              src="https://s3.toil.cc/vot/video.mp4"
-              muted
-              playsinline
-              preload="metadata"
-              aria-label="Flower video synchronized by Chaimu"
-            ></video>
+        <a
+          class="source-link"
+          href="https://github.com/ilyhalight/chaimu"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <svg class="icon icon-github" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+              fill="currentColor"
+              d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-1.94c-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.7 5.41-5.26 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5Z"
+            />
+          </svg>
+          <span>View source</span>
+          <svg class="icon icon-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+              d="M7 17 17 7M9 7h8v8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </a>
+      </header>
 
-            <div class="start-layer" id="start-layer">
-              <p>External audio is loaded on demand</p>
-              <button class="start-button" id="start-button" type="button">
-                <span aria-hidden="true"></span>
-                Start live demo
-              </button>
+      <main>
+        <div class="intro">
+          <h1>Audio sync demo</h1>
+          <p class="lede">Play a video with a separate audio track kept in sync by Chaimu.</p>
+        </div>
+
+        <div class="playground">
+          <section class="player-column" aria-label="Video player">
+            <div id="player" data-playing="false" data-fullscreen="false">
+              <div class="stage">
+                <video
+                  id="video"
+                  src="https://s3.toil.cc/vot/video.mp4"
+                  poster="/poster.webp"
+                  playsinline
+                  preload="metadata"
+                ></video>
+                <button id="cover" class="cover" type="button" aria-label="Play video"></button>
+              </div>
+
+              <div class="transport">
+                <button id="play" class="control" type="button" aria-label="Play">
+                  <svg
+                    class="icon icon-play"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path
+                      d="M8 6.2 17.6 12 8 17.8Z"
+                      fill="currentColor"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <svg
+                    class="icon icon-pause"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path
+                      d="M9 5.5v13M15 5.5v13"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </button>
+
+                <span id="elapsed" class="time">0:00</span>
+
+                <div class="seek-field">
+                  <div class="seek-track" aria-hidden="true">
+                    <span class="seek-rail"></span>
+                  </div>
+                  <input
+                    id="seek"
+                    type="range"
+                    min="0"
+                    max="0"
+                    step="0.1"
+                    value="0"
+                    aria-label="Seek"
+                  />
+                </div>
+
+                <span id="duration" class="time">0:00</span>
+
+                <div class="video-volume-group" role="group" aria-label="Video volume">
+                  <button
+                    id="video-mute"
+                    class="icon-button volume-toggle"
+                    type="button"
+                    aria-label="Mute video"
+                    aria-pressed="false"
+                    title="Video volume"
+                  >
+                    <svg
+                      class="icon icon-volume-on"
+                      viewBox="2 2.3 19.4 19.4"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M11.2 4.4 6.2 8.7H3v6.6h3.2l5 4.3Z" fill="currentColor" />
+                      <path
+                        d="M14.4 9.2a4.2 4.2 0 0 1 0 5.6M17.4 6.6a8.2 8.2 0 0 1 0 10.8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <svg
+                      class="icon icon-volume-off"
+                      viewBox="2 2.3 19.4 19.4"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M11.2 4.4 6.2 8.7H3v6.6h3.2l5 4.3Z" fill="currentColor" />
+                      <path
+                        d="m14.6 9.6 5.5 4.9M20.1 9.6l-5.5 4.9"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </button>
+                  <input
+                    id="video-volume"
+                    class="volume-input"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="10"
+                    aria-label="Video volume"
+                    title="Video volume: 10%"
+                  />
+                </div>
+
+                <button id="fullscreen" class="control" type="button" aria-label="Enter fullscreen">
+                  <svg
+                    class="icon icon-enter"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path
+                      d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <svg
+                    class="icon icon-exit"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    focusable="false"
+                  >
+                    <path
+                      d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
 
-            <div class="state-badge" id="state-badge" data-tone="idle" aria-live="polite">
-              <span aria-hidden="true"></span>
-              <strong id="state-text">Idle</strong>
+            <p id="error" role="status"></p>
+          </section>
+
+          <section class="settings" aria-label="Playback settings">
+            <div class="field output-field">
+              <span class="field-label" id="output-label">Audio output</span>
+              <div class="segmented" role="radiogroup" aria-labelledby="output-label">
+                <label class="segment">
+                  <input type="radio" name="output" value="web" checked />
+                  <span>Web Audio</span>
+                </label>
+                <label class="segment">
+                  <input type="radio" name="output" value="native" />
+                  <span>Native</span>
+                </label>
+              </div>
             </div>
+
+            <div class="settings-group" role="group" aria-labelledby="volume-label">
+              <div class="field volume-field">
+                <div class="field-row">
+                  <label class="field-label" id="volume-label" for="volume"
+                    >Translation volume</label
+                  >
+                  <output class="field-value" id="volume-value" for="volume">100%</output>
+                </div>
+                <div class="volume-row">
+                  <button
+                    id="mute"
+                    class="icon-button volume-toggle"
+                    type="button"
+                    aria-label="Mute translation"
+                    aria-pressed="false"
+                  >
+                    <svg
+                      class="icon icon-volume-on"
+                      viewBox="2 2.3 19.4 19.4"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M11.2 4.4 6.2 8.7H3v6.6h3.2l5 4.3Z" fill="currentColor" />
+                      <path
+                        d="M14.4 9.2a4.2 4.2 0 0 1 0 5.6M17.4 6.6a8.2 8.2 0 0 1 0 10.8"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <svg
+                      class="icon icon-volume-off"
+                      viewBox="2 2.3 19.4 19.4"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M11.2 4.4 6.2 8.7H3v6.6h3.2l5 4.3Z" fill="currentColor" />
+                      <path
+                        d="m14.6 9.6 5.5 4.9M20.1 9.6l-5.5 4.9"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.9"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </button>
+                  <input
+                    id="volume"
+                    class="volume-input"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="100"
+                    aria-label="Translation volume"
+                  />
+                </div>
+              </div>
+
+              <div class="field boost-field">
+                <div class="field-row field-row-switch">
+                  <div class="field-text">
+                    <label class="field-label" for="boost">Extra volume</label>
+                    <p class="field-note" id="boost-note">Raise the limit to 200%</p>
+                  </div>
+                  <label class="switch">
+                    <input id="boost" type="checkbox" aria-describedby="boost-note" />
+                    <span class="switch-track" aria-hidden="true">
+                      <span class="switch-knob"></span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="field speed-field">
+              <div class="field-row">
+                <label class="field-label" for="speed">Playback speed</label>
+              </div>
+              <div class="select-field">
+                <select id="speed">
+                  <option value="0.5">0.5×</option>
+                  <option value="0.75">0.75×</option>
+                  <option value="1" selected>1× (Normal)</option>
+                  <option value="1.25">1.25×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="1.75">1.75×</option>
+                  <option value="2">2×</option>
+                </select>
+                <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path
+                    d="m6.5 9.5 5.5 5.5 5.5-5.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="install" aria-labelledby="install-heading">
+          <h2 id="install-heading">Installation</h2>
+
+          <div class="manager-picker" role="radiogroup" aria-label="Package manager">
+            <label class="manager-option">
+              <input type="radio" name="manager" value="npm" checked />
+              <span class="manager-tab">
+                <img
+                  class="manager-logo manager-logo-npm"
+                  src="/npm.svg"
+                  alt=""
+                  width="28"
+                  height="11"
+                />
+                <span>npm</span>
+              </span>
+            </label>
+
+            <label class="manager-option">
+              <input type="radio" name="manager" value="bun" />
+              <span class="manager-tab">
+                <img
+                  class="manager-logo manager-logo-bun"
+                  src="/bun.svg"
+                  alt=""
+                  width="18"
+                  height="16"
+                />
+                <span>bun</span>
+              </span>
+            </label>
           </div>
 
-          <div class="controls" aria-label="Video controls">
-            <button class="play-button" id="play-button" type="button" aria-label="Play video">
-              <span class="play-icon" aria-hidden="true"></span>
-              <span id="play-label">Play</span>
+          <div class="code">
+            <button id="copy-install" class="copy-button" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect
+                  x="9"
+                  y="9"
+                  width="11"
+                  height="11"
+                  rx="2.4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                />
+                <path
+                  d="M15 5.5H6.5a2 2 0 0 0-2 2V15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span id="copy-install-label">Copy</span>
             </button>
 
-            <label class="timeline" for="timeline">
-              <span class="sr-only">Seek video</span>
-              <input id="timeline" type="range" min="0" max="1000" value="0" step="1" />
-            </label>
-            <output class="timecode" id="timecode" for="timeline">00:00 / 00:00</output>
+            <pre
+              class="code-body"
+            ><span class="prompt" aria-hidden="true">$ </span><code id="install-command">npm install chaimu</code></pre>
+          </div>
+        </section>
 
-            <label class="rate-control" for="rate">
-              <span class="sr-only">Playback speed</span>
-              <select id="rate" aria-label="Playback speed">
-                <option value="0.75">0.75x</option>
-                <option value="1" selected>1x</option>
-                <option value="1.25">1.25x</option>
-                <option value="1.5">1.5x</option>
-              </select>
-            </label>
-
-            <button class="fullscreen-button" id="fullscreen-button" type="button">
-              Fullscreen
+        <section class="usage" aria-labelledby="usage-heading">
+          <h2 id="usage-heading">Usage</h2>
+          <div class="code">
+            <button id="copy" class="copy-button" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <rect
+                  x="9"
+                  y="9"
+                  width="11"
+                  height="11"
+                  rx="2.4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                />
+                <path
+                  d="M15 5.5H6.5a2 2 0 0 0-2 2V15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span id="copy-label">Copy</span>
             </button>
+
+            <pre
+              class="code-body"
+            ><code id="example"><span class="tok-keyword">import</span> Chaimu <span class="tok-keyword">from</span> <span class="tok-string">"chaimu"</span>;
+
+<span class="tok-keyword">const</span> video = document.<span class="tok-fn">querySelector</span>(<span class="tok-string">"#video"</span>);
+video.volume = <span class="tok-number">0.1</span>;
+
+<span class="tok-keyword">const</span> chaimu = <span class="tok-keyword">new</span> <span class="tok-fn">Chaimu</span>({
+  video,
+  url: <span class="tok-string">"https://s3.toil.cc/vot/translated.mp3"</span>,
+});
+
+<span class="tok-keyword">await</span> chaimu.<span class="tok-fn">init</span>();</code></pre>
           </div>
-        </div>
+        </section>
+      </main>
+    </div>
 
-        <aside class="monitor" aria-label="Synchronization monitor">
-          <div class="monitor-heading">
-            <p class="eyebrow">Sync monitor</p>
-            <span class="live-chip"><span aria-hidden="true"></span> Live</span>
-          </div>
-
-          <dl class="metrics">
-            <div>
-              <dt>Player</dt>
-              <dd id="engine-value">Not initialized</dd>
-            </div>
-            <div>
-              <dt>Audio source</dt>
-              <dd>External MP4 track</dd>
-            </div>
-            <div>
-              <dt>Video time</dt>
-              <dd id="video-time-value">0.000 s</dd>
-            </div>
-            <div>
-              <dt>Audio drift</dt>
-              <dd id="drift-value">Waiting</dd>
-            </div>
-          </dl>
-
-          <label class="volume-control" for="volume">
-            <span>Chaimu volume</span>
-            <output id="volume-value" for="volume">85%</output>
-            <input id="volume" type="range" min="0" max="100" value="85" step="1" />
-          </label>
-
-          <p class="monitor-footnote">
-            Controls target the video only. Chaimu reacts to its native media events and updates the
-            external audio automatically.
-          </p>
-        </aside>
-      </section>
-
-      <section class="code-strip" aria-labelledby="code-title">
-        <div>
-          <p class="eyebrow">Minimal setup</p>
-          <h2 id="code-title">Wire it in four lines.</h2>
-        </div>
-        <pre><code><span>import</span> Chaimu <span>from</span> "chaimu";
-
-<span>const</span> chaimu = <span>new</span> Chaimu({ video, url: audioUrl });
-<span>await</span> chaimu.init();</code></pre>
-      </section>
-    </main>
-
-    <footer>
-      <span>Chaimu demo</span>
-      <span>Video: The End Of StackOverflow by Theo</span>
-    </footer>
-
-    <script type="module" src="/demo.js"></script>
+    <script type="module" src="/main.js"></script>
   </body>
 </html>

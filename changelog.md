@@ -4,6 +4,11 @@
 
 - Added native audio output without AudioContext (`nativeOutput`) (in #125)
 - Fixed volume levels above 100% not being preserved before the audio source is assigned (in #125)
+- Removed duplicated `isVideoPlaying` logic
+
+## Demo
+
+- Reworked demo page
 
 ## Workspace
 
