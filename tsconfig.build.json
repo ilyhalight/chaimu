@@ -30,13 +30,6 @@
     "outDir": "./dist",
     "removeComments": true
   },
-  "exclude": [
-    "./dist",
-    "./tests",
-    "./scripts",
-    "./test-src",
-    "./build.ts",
-    "node_modules",
-  ],
+  "exclude": ["./dist", "./tests", "./scripts", "./test-src", "./build.ts", "node_modules"],
   "include": ["src"]
 }

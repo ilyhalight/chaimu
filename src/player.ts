@@ -128,8 +128,7 @@ export class BasePlayer {
   }
 
   protected isVideoPlaying() {
-    const video = this.chaimu.video;
-    return !video.paused && !video.ended && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
+    return this.chaimu.isVideoPlaying;
   }
 
   /**

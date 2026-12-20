@@ -40,14 +40,6 @@ export default class Chaimu {
     }
   }
 
-  private isVideoPlaying(video: HTMLVideoElement) {
-    return (
-      !video.paused &&
-      !video.ended &&
-      video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
-    );
-  }
-
   private enqueueLifecycle<T>(operation: () => PromiseLike<T> | T): Promise<T> {
     let result: Promise<T>;
     if (this.lifecycleQueue) {
@@ -82,7 +74,7 @@ export default class Chaimu {
       if (this.isDestroyed) {
         return;
       }
-      if (this.isVideoPlaying(this.video)) {
+      if (this.isVideoPlaying) {
         this.player.lipSync("playing");
       }
 
@@ -107,7 +99,7 @@ export default class Chaimu {
         this.player.addVideoEvents();
       }
 
-      this.player.lipSync(this.isVideoPlaying(newVideo) ? "seeked" : "pause");
+      this.player.lipSync(this.isVideoPlaying ? "seeked" : "pause");
       return this;
     });
   }
@@ -124,6 +116,11 @@ export default class Chaimu {
 
   get destroyed() {
     return this.isDestroyed;
+  }
+
+  get isVideoPlaying() {
+    const { video } = this;
+    return !video.paused && !video.ended && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
   }
 
   set debug(value: boolean) {
