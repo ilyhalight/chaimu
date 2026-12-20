@@ -1,4 +1,4 @@
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 
 const server = Bun.spawn(["bun", "run", "demo/server.ts"], {
   stderr: "pipe",
@@ -6,15 +6,20 @@ const server = Bun.spawn(["bun", "run", "demo/server.ts"], {
 });
 
 try {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    try {
-      const response = await fetch("http://127.0.0.1:4174");
-      if (response.ok) break;
-    } catch {
-      // The server can take a moment to bundle the demo.
-    }
-    await Bun.sleep(250);
-  }
+  await expect
+    .poll(
+      async () => {
+        try {
+          const response = await fetch("http://127.0.0.1:4174");
+          return response.ok;
+        } catch {
+          // The server can take a moment to bundle the demo.
+          return false;
+        }
+      },
+      { intervals: [250], timeout: 10_000 },
+    )
+    .toBe(true);
 
   const browser = await chromium.launch({ headless: true });
   const errors: string[] = [];

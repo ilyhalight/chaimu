@@ -1,3 +1,16 @@
+# 1.2.0
+
+## Lib
+
+- Added native audio output without AudioContext (`nativeOutput`) (in #125)
+- Fixed volume levels above 100% not being preserved before the audio source is assigned (in #125)
+
+## Workspace
+
+- Removed dependabot bot for npm depends
+- Fixed lint errors
+- Bump depends
+
 # 1.1.0
 
 > Most of the work in this release was done with help from AI agents.

@@ -129,11 +129,7 @@ export class BasePlayer {
 
   protected isVideoPlaying() {
     const video = this.chaimu.video;
-    return (
-      !video.paused &&
-      !video.ended &&
-      video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
-    );
+    return !video.paused && !video.ended && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA;
   }
 
   /**
@@ -536,7 +532,9 @@ export class ChaimuPlayer extends BasePlayer {
       if (tempBlobUrl) {
         URL.revokeObjectURL(tempBlobUrl);
       }
-      throw new Error(`Failed to fetch audio file, because ${(err as Error).message}`);
+      throw new Error(`Failed to fetch audio file, because ${(err as Error).message}`, {
+        cause: err,
+      });
     }
 
     return this;

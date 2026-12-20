@@ -192,77 +192,77 @@ test("AudioPlayer synchronizes time and rate from real video events", async ({ p
 
 test("both players pause while video buffers and resume only on playing", async ({ page }) => {
   const states = await page.evaluate(async () => {
-    const inspectPlayer = async (preferAudio: boolean) => {
-      const video = document.createElement("video");
-      Object.defineProperties(video, {
-        currentTime: { configurable: true, value: 0.25 },
-        paused: { configurable: true, value: false },
-        playbackRate: { configurable: true, value: 1.25 },
-        readyState: { configurable: true, value: HTMLMediaElement.HAVE_CURRENT_DATA },
-      });
+    return Promise.all(
+      [false, true].map(async (preferAudio) => {
+        const video = document.createElement("video");
+        Object.defineProperties(video, {
+          currentTime: { configurable: true, value: 0.25 },
+          paused: { configurable: true, value: false },
+          playbackRate: { configurable: true, value: 1.25 },
+          readyState: { configurable: true, value: HTMLMediaElement.HAVE_CURRENT_DATA },
+        });
 
-      let initializationPlayCalls = 0;
-      const mediaPlay = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "play")!;
-      HTMLMediaElement.prototype.play = function () {
-        if (this instanceof HTMLAudioElement) {
-          initializationPlayCalls += 1;
+        let initializationPlayCalls = 0;
+        const mediaPlay = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "play")!;
+        HTMLMediaElement.prototype.play = function () {
+          if (this instanceof HTMLAudioElement) {
+            initializationPlayCalls += 1;
+          }
+          return Promise.resolve();
+        };
+
+        const client = new window.chaimuModule.default({
+          preferAudio,
+          url: "/audio.wav",
+          video,
+        });
+        try {
+          await client.init();
+        } finally {
+          Object.defineProperty(HTMLMediaElement.prototype, "play", mediaPlay);
         }
-        return Promise.resolve();
-      };
 
-      const client = new window.chaimuModule.default({
-        preferAudio,
-        url: "/audio.wav",
-        video,
-      });
-      try {
-        await client.init();
-      } finally {
-        Object.defineProperty(HTMLMediaElement.prototype, "play", mediaPlay);
-      }
+        const player = client.player;
+        const audio =
+          player instanceof window.chaimuModule.AudioPlayer ? player.audio : player.audioElement!;
+        let pauseCalls = 0;
+        let playCalls = 0;
+        audio.pause = () => {
+          pauseCalls += 1;
+        };
+        audio.play = () => {
+          playCalls += 1;
+          return Promise.resolve();
+        };
 
-      const player = client.player;
-      const audio =
-        player instanceof window.chaimuModule.AudioPlayer ? player.audio : player.audioElement!;
-      let pauseCalls = 0;
-      let playCalls = 0;
-      audio.pause = () => {
-        pauseCalls += 1;
-      };
-      audio.play = () => {
-        playCalls += 1;
-        return Promise.resolve();
-      };
+        video.dispatchEvent(new Event("play"));
+        video.dispatchEvent(new Event("ratechange"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const earlyEventsIgnored = playCalls === 0;
 
-      video.dispatchEvent(new Event("play"));
-      video.dispatchEvent(new Event("ratechange"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      const earlyEventsIgnored = playCalls === 0;
+        video.dispatchEvent(new Event("playing"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const startedOnPlaying = playCalls === 1;
 
-      video.dispatchEvent(new Event("playing"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      const startedOnPlaying = playCalls === 1;
+        video.dispatchEvent(new Event("waiting"));
+        video.dispatchEvent(new Event("ratechange"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const pausedWhileBuffering = pauseCalls === 1 && playCalls === 1;
 
-      video.dispatchEvent(new Event("waiting"));
-      video.dispatchEvent(new Event("ratechange"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      const pausedWhileBuffering = pauseCalls === 1 && playCalls === 1;
+        video.dispatchEvent(new Event("playing"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const resumedOnPlaying = playCalls === 2;
 
-      video.dispatchEvent(new Event("playing"));
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      const resumedOnPlaying = playCalls === 2;
-
-      await client.destroy();
-      return {
-        earlyEventsIgnored,
-        initializationPlayCalls,
-        pausedWhileBuffering,
-        resumedOnPlaying,
-        startedOnPlaying,
-      };
-    };
-
-    return Promise.all([inspectPlayer(false), inspectPlayer(true)]);
+        await client.destroy();
+        return {
+          earlyEventsIgnored,
+          initializationPlayCalls,
+          pausedWhileBuffering,
+          resumedOnPlaying,
+          startedOnPlaying,
+        };
+      }),
+    );
   });
 
   expect(states).toEqual([
@@ -285,68 +285,71 @@ test("both players pause while video buffers and resume only on playing", async 
 
 test("both players synchronize speed changes from an external script", async ({ page }) => {
   const rates = await page.evaluate(async () => {
-    const inspectPlayer = async (preferAudio: boolean) => {
-      const video = document.createElement("video");
-      video.playbackRate = 1.25;
-      video.addEventListener("ratechange", (event) => event.stopImmediatePropagation());
-      const client = new window.chaimuModule.default({
-        preferAudio,
-        url: "/audio.wav",
-        video,
-      });
-      await client.init();
+    return Promise.all(
+      [false, true].map(async (preferAudio) => {
+        const video = document.createElement("video");
+        video.playbackRate = 1.25;
+        video.addEventListener("ratechange", (event) => event.stopImmediatePropagation());
+        const client = new window.chaimuModule.default({
+          preferAudio,
+          url: "/audio.wav",
+          video,
+        });
+        await client.init();
 
-      const player = client.player;
-      const initialRate = player.playbackRate;
-      const replacementSource = `/audio.wav?speed=${preferAudio}`;
-      player.src = replacementSource;
-      video.playbackRate = 1.5;
-      video.dispatchEvent(
-        new CustomEvent("ratechange", {
-          bubbles: true,
-          composed: true,
-          detail: {
-            origin: "videoSpeed",
-            source: "external",
-            speed: "1.50",
-          },
-        }),
-      );
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error("Replacement source did not load")), 5_000);
-        const check = () => {
-          if (player.currentSrc === replacementSource) {
-            clearTimeout(timeout);
-            resolve();
-            return;
-          }
-          requestAnimationFrame(check);
-        };
-        check();
-      });
-      const replacementRate = player.playbackRate;
+        const player = client.player;
+        const initialRate = player.playbackRate;
+        const replacementSource = `/audio.wav?speed=${preferAudio}`;
+        player.src = replacementSource;
+        video.playbackRate = 1.5;
+        video.dispatchEvent(
+          new CustomEvent("ratechange", {
+            bubbles: true,
+            composed: true,
+            detail: {
+              origin: "videoSpeed",
+              source: "external",
+              speed: "1.50",
+            },
+          }),
+        );
+        await new Promise<void>((resolve, reject) => {
+          const timeout = setTimeout(
+            () => reject(new Error("Replacement source did not load")),
+            5_000,
+          );
+          const check = () => {
+            if (player.currentSrc === replacementSource) {
+              clearTimeout(timeout);
+              resolve();
+              return;
+            }
+            requestAnimationFrame(check);
+          };
+          check();
+        });
+        const replacementRate = player.playbackRate;
 
-      video.playbackRate = 1.75;
-      video.dispatchEvent(
-        new CustomEvent("ratechange", {
-          bubbles: true,
-          composed: true,
-          detail: {
-            origin: "videoSpeed",
-            source: "external",
-            speed: "1.75",
-          },
-        }),
-      );
-      const blockedRate = player.playbackRate;
-      video.dispatchEvent(new Event("timeupdate"));
-      const externalRate = player.playbackRate;
+        video.playbackRate = 1.75;
+        video.dispatchEvent(
+          new CustomEvent("ratechange", {
+            bubbles: true,
+            composed: true,
+            detail: {
+              origin: "videoSpeed",
+              source: "external",
+              speed: "1.75",
+            },
+          }),
+        );
+        const blockedRate = player.playbackRate;
+        video.dispatchEvent(new Event("timeupdate"));
+        const externalRate = player.playbackRate;
 
-      await client.destroy();
-      return { blockedRate, externalRate, initialRate, replacementRate };
-    };
-
-    return Promise.all([inspectPlayer(false), inspectPlayer(true)]);
+        await client.destroy();
+        return { blockedRate, externalRate, initialRate, replacementRate };
+      }),
+    );
   });
 
   expect(rates).toEqual([
@@ -517,10 +520,10 @@ test("preferAudio resumes its suspended AudioContext before playback", async ({ 
     await client.init();
     await client.audioContext?.suspend();
     await client.player.play();
-    const state = client.audioContext?.state;
+    const contextState = client.audioContext?.state;
     await client.player.clear();
     await client.audioContext?.close();
-    return state;
+    return contextState;
   });
 
   expect(state).toBe("running");
@@ -1046,80 +1049,81 @@ test("start requested during clearing rejects when no media remains", async ({ p
 
 test("replaceVideo rebinds synchronization without replacing audio resources", async ({ page }) => {
   const states = await page.evaluate(async () => {
-    const inspectPlayer = async (preferAudio: boolean) => {
-      const oldVideo = document.createElement("video");
-      const newVideo = document.createElement("video");
-      document.body.append(oldVideo, newVideo);
-      Object.defineProperties(newVideo, {
-        currentTime: { configurable: true, value: 0.25 },
-        playbackRate: { configurable: true, value: 1.25 },
-      });
+    return Promise.all(
+      [false, true].map(async (preferAudio) => {
+        const oldVideo = document.createElement("video");
+        const newVideo = document.createElement("video");
+        document.body.append(oldVideo, newVideo);
+        Object.defineProperties(newVideo, {
+          currentTime: { configurable: true, value: 0.25 },
+          playbackRate: { configurable: true, value: 1.25 },
+        });
 
-      const client = new window.chaimuModule.default({
-        preferAudio,
-        url: "/audio.wav",
-        video: oldVideo,
-      });
-      await client.init();
+        const client = new window.chaimuModule.default({
+          preferAudio,
+          url: "/audio.wav",
+          video: oldVideo,
+        });
+        await client.init();
 
-      const player = client.player;
-      const audio =
-        player instanceof window.chaimuModule.AudioPlayer ? player.audio : player.audioElement!;
-      const audioContext = client.audioContext;
-      const currentSrc = player.currentSrc;
-      let pauseCalls = 0;
-      const pause = audio.pause.bind(audio);
-      audio.pause = () => {
-        pauseCalls += 1;
-        pause();
-      };
+        const player = client.player;
+        const audio =
+          player instanceof window.chaimuModule.AudioPlayer ? player.audio : player.audioElement!;
+        const audioContext = client.audioContext;
+        const currentSrc = player.currentSrc;
+        let pauseCalls = 0;
+        const pause = audio.pause.bind(audio);
+        audio.pause = () => {
+          pauseCalls += 1;
+          pause();
+        };
 
-      const replacementResult = await client.replaceVideo(newVideo);
-      const synchronizedTime = audio.currentTime;
-      const synchronizedRate = audio.playbackRate;
-      const pauseCallsAfterReplacement = pauseCalls;
-      const sameVideoResult = await client.replaceVideo(newVideo);
+        const replacementResult = await client.replaceVideo(newVideo);
+        const synchronizedTime = audio.currentTime;
+        const synchronizedRate = audio.playbackRate;
+        const pauseCallsAfterReplacement = pauseCalls;
+        const sameVideoResult = await client.replaceVideo(newVideo);
 
-      audio.playbackRate = 1;
-      Object.defineProperty(oldVideo, "playbackRate", { configurable: true, value: 1.75 });
-      oldVideo.dispatchEvent(new Event("ratechange"));
-      const oldVideoIgnored = audio.playbackRate === 1;
+        audio.playbackRate = 1;
+        Object.defineProperty(oldVideo, "playbackRate", { configurable: true, value: 1.75 });
+        oldVideo.dispatchEvent(new Event("ratechange"));
+        const oldVideoIgnored = audio.playbackRate === 1;
 
-      Object.defineProperty(newVideo, "playbackRate", { configurable: true, value: 1.5 });
-      newVideo.dispatchEvent(new Event("ratechange"));
-      const newVideoHandled = audio.playbackRate === 1.5;
+        Object.defineProperty(newVideo, "playbackRate", { configurable: true, value: 1.5 });
+        newVideo.dispatchEvent(new Event("ratechange"));
+        const newVideoHandled = audio.playbackRate === 1.5;
 
-      const resourcesPreserved =
-        client.audioContext === audioContext && player.currentSrc === currentSrc;
-      const mediaPreserved =
-        player instanceof window.chaimuModule.AudioPlayer
-          ? player.audio === audio
-          : player.audioElement === audio;
-      const sameVideoWasNoop = sameVideoResult === client && pauseCalls === pauseCallsAfterReplacement;
+        const resourcesPreserved =
+          client.audioContext === audioContext && player.currentSrc === currentSrc;
+        const mediaPreserved =
+          player instanceof window.chaimuModule.AudioPlayer
+            ? player.audio === audio
+            : player.audioElement === audio;
+        const sameVideoWasNoop =
+          sameVideoResult === client && pauseCalls === pauseCallsAfterReplacement;
 
-      await client.destroy();
-      audio.playbackRate = 1;
-      Object.defineProperty(newVideo, "playbackRate", { configurable: true, value: 1.75 });
-      newVideo.dispatchEvent(new Event("ratechange"));
+        await client.destroy();
+        audio.playbackRate = 1;
+        Object.defineProperty(newVideo, "playbackRate", { configurable: true, value: 1.75 });
+        newVideo.dispatchEvent(new Event("ratechange"));
 
-      oldVideo.remove();
-      newVideo.remove();
-      return {
-        destroyedListenerRemoved: audio.playbackRate === 1,
-        mediaPreserved,
-        newVideoHandled,
-        oldVideoIgnored,
-        paused: pauseCallsAfterReplacement > 0,
-        replacementResult: replacementResult === client,
-        resourcesPreserved,
-        sameVideoWasNoop,
-        synchronizedRate,
-        synchronizedTime,
-        videoReplaced: client.video === newVideo,
-      };
-    };
-
-    return Promise.all([inspectPlayer(false), inspectPlayer(true)]);
+        oldVideo.remove();
+        newVideo.remove();
+        return {
+          destroyedListenerRemoved: audio.playbackRate === 1,
+          mediaPreserved,
+          newVideoHandled,
+          oldVideoIgnored,
+          paused: pauseCallsAfterReplacement > 0,
+          replacementResult: replacementResult === client,
+          resourcesPreserved,
+          sameVideoWasNoop,
+          synchronizedRate,
+          synchronizedTime,
+          videoReplaced: client.video === newVideo,
+        };
+      }),
+    );
   });
 
   for (const state of states) {
@@ -1141,50 +1145,50 @@ test("replaceVideo rebinds synchronization without replacing audio resources", a
 
 test("replaceVideo keeps the replacement when resumed playback is rejected", async ({ page }) => {
   const states = await page.evaluate(async () => {
-    const inspectPlayer = async (preferAudio: boolean) => {
-      const oldVideo = document.createElement("video");
-      const newVideo = document.createElement("video");
-      Object.defineProperties(newVideo, {
-        currentTime: { configurable: true, value: 0.25 },
-        paused: { configurable: true, value: false },
-        playbackRate: { configurable: true, value: 1.25 },
-        readyState: { configurable: true, value: HTMLMediaElement.HAVE_FUTURE_DATA },
-      });
+    return Promise.all(
+      [false, true].map(async (preferAudio) => {
+        const oldVideo = document.createElement("video");
+        const newVideo = document.createElement("video");
+        Object.defineProperties(newVideo, {
+          currentTime: { configurable: true, value: 0.25 },
+          paused: { configurable: true, value: false },
+          playbackRate: { configurable: true, value: 1.25 },
+          readyState: { configurable: true, value: HTMLMediaElement.HAVE_FUTURE_DATA },
+        });
 
-      const client = new window.chaimuModule.default({
-        preferAudio,
-        url: "/audio.wav",
-        video: oldVideo,
-      });
-      await client.init();
+        const client = new window.chaimuModule.default({
+          preferAudio,
+          url: "/audio.wav",
+          video: oldVideo,
+        });
+        await client.init();
 
-      const player = client.player;
-      const audio =
-        player instanceof window.chaimuModule.AudioPlayer ? player.audio : player.audioElement!;
-      const currentSrc = player.currentSrc;
-      let errorCalls = 0;
-      let playCalls = 0;
-      player.audioErrorHandle = () => {
-        errorCalls += 1;
-      };
-      audio.play = () => {
-        playCalls += 1;
-        return Promise.reject(new DOMException("Playback blocked", "NotAllowedError"));
-      };
+        const player = client.player;
+        const audio =
+          player instanceof window.chaimuModule.AudioPlayer ? player.audio : player.audioElement!;
+        const currentSrc = player.currentSrc;
+        let errorCalls = 0;
+        let playCalls = 0;
+        player.audioErrorHandle = () => {
+          errorCalls += 1;
+        };
+        audio.play = () => {
+          playCalls += 1;
+          return Promise.reject(new DOMException("Playback blocked", "NotAllowedError"));
+        };
 
-      await client.replaceVideo(newVideo);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      const result = {
-        errorCalls,
-        playCalls,
-        sourcePreserved: player.currentSrc === currentSrc,
-        videoReplaced: client.video === newVideo,
-      };
-      await client.destroy();
-      return result;
-    };
-
-    return Promise.all([inspectPlayer(false), inspectPlayer(true)]);
+        await client.replaceVideo(newVideo);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const result = {
+          errorCalls,
+          playCalls,
+          sourcePreserved: player.currentSrc === currentSrc,
+          videoReplaced: client.video === newVideo,
+        };
+        await client.destroy();
+        return result;
+      }),
+    );
   });
 
   expect(states).toEqual([

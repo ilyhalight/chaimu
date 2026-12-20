@@ -41,5 +41,3 @@ Bun.serve({
 });
 
 console.log(`Chaimu demo running at http://127.0.0.1:${port}`);
-
-export {};
