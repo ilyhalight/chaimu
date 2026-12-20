@@ -1367,3 +1367,28 @@ test("returning to native output resyncs a playing source", async ({ page }) => 
   });
   expect(result).toEqual({ plays: 1, time: 0.5, rate: 1.25 });
 });
+
+test("AudioPlayer preserves requested gain before a source is assigned", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { default: Chaimu, AudioPlayer } = window.chaimuModule;
+    const video = document.querySelector("video")!;
+    const client = new Chaimu({ video, preferAudio: true });
+    const player = client.player;
+    if (!(player instanceof AudioPlayer)) throw new Error("Expected AudioPlayer");
+
+    try {
+      player.volume = 1.5;
+      const before = [player.volume, player.audio.volume];
+      player.src = "/audio.wav";
+      const after = [player.gainNode?.gain.value, player.audio.volume];
+      await player.setNativeOutput(true);
+      player.volume = 1.5;
+      const native = [player.volume, player.audio.volume];
+      return { before, after, native };
+    } finally {
+      await client.destroy();
+    }
+  });
+
+  expect(result).toEqual({ before: [1.5, 1], after: [1.5, 1], native: [1, 1] });
+});

@@ -454,13 +454,14 @@ export class AudioPlayer extends BasePlayer {
   }
 
   set volume(value: number) {
-    this.storedVolume = this.gainNode ? value : Math.min(value, 1);
+    const elementVolume = Math.min(value, 1);
+    this.storedVolume = this.chaimu.audioContext ? value : elementVolume;
     if (this.gainNode) {
       this.gainNode.gain.value = value;
       return;
     }
 
-    this.audio.volume = this.storedVolume;
+    this.audio.volume = elementVolume;
   }
 
   get volume() {
