@@ -49,6 +49,8 @@ const chaimu = new Chaimu({
 await chaimu.init();
 ```
 
+Чтобы воспроизводить звук напрямую без AudioContext, задайте `nativeOutput: true`. Этот параметр подразумевает `preferAudio`. Для усиления звука в `AudioPlayer` вызовите `await chaimu.player.setNativeOutput(false)`. При возврате к прямому выводу через `true` плеер заменит аудиоэлемент и ограничит громкость единицей.
+
 Начальный `url` указывать необязательно. Chaimu можно инициализировать без аудиодорожки и добавить её позже:
 
 ```js

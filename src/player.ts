@@ -257,6 +257,41 @@ export class AudioPlayer extends BasePlayer {
     this.updateAudio();
   }
 
+  /** Switch output without changing the source or video event bindings. */
+  async setNativeOutput(enabled: boolean): Promise<this> {
+    this.assertActive();
+    const context = this.chaimu.audioContext;
+    if (!enabled) {
+      if (context) return this;
+      const next = initAudioContext();
+      if (!next) return this;
+      this.chaimu.audioContext = next;
+      if (this._currentSrc) {
+        this.initAudioBooster();
+        this.audio.volume = 1;
+        if (!this.audio.paused && next.state === "suspended") await next.resume();
+      }
+      return this;
+    }
+
+    if (!context) return this;
+
+    // A media element routed through a source node cannot be detached from
+    // Web Audio by disconnecting the node. Replace only that element.
+    const closing = this.closeAudioContext();
+    this.chaimu.audioContext = undefined;
+    this.storedVolume = Math.min(this.storedVolume, 1);
+    if (this.audioSource) {
+      const resume = !this.audio.paused && this.isVideoPlaying();
+      this.updateAudio();
+      this.lipSync(resume ? "playing" : false);
+    } else {
+      this.audio.volume = this.storedVolume;
+    }
+    await closing;
+    return this;
+  }
+
   initAudioBooster() {
     if (!this.chaimu.audioContext) {
       return this;
@@ -419,13 +454,14 @@ export class AudioPlayer extends BasePlayer {
   }
 
   set volume(value: number) {
-    this.storedVolume = value;
+    const elementVolume = Math.min(value, 1);
+    this.storedVolume = this.chaimu.audioContext ? value : elementVolume;
     if (this.gainNode) {
       this.gainNode.gain.value = value;
       return;
     }
 
-    this.audio.volume = value;
+    this.audio.volume = elementVolume;
   }
 
   get volume() {
